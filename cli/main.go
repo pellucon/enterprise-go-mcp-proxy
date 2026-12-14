@@ -21,6 +21,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+
+	"github.com/pellucon/enterprise-go-mcp-proxy/proxyclient"
 )
 
 const topLevelUsage = `cli: manually exercise MCP servers through a running go-proxy.
@@ -225,23 +227,23 @@ func main() {
 
 	fs := flag.NewFlagSet("cli", flag.ExitOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, topLevelUsage) }
-	cf := registerCommonFlags(fs)
+	opts := proxyclient.RegisterFlags(fs)
 	fs.Parse(os.Args[1:]) // stops at the first non-flag argument (the command name, if any)
 	rest := fs.Args()
 
 	ctx := context.Background()
-	session, err := cf.connect(ctx)
+	c, err := proxyclient.Connect(ctx, *opts)
 	if err != nil {
 		fatal(err)
 	}
-	defer session.Close()
+	defer c.Close()
 
 	if len(rest) > 0 {
-		if err := dispatch(ctx, session, rest); err != nil {
+		if err := dispatch(ctx, c, rest); err != nil {
 			fatal(err)
 		}
 		return
 	}
 
-	runREPL(ctx, session)
+	runREPL(ctx, c)
 }

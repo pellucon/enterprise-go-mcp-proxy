@@ -6,12 +6,13 @@
 # Build step of the two-step build/deploy workflow (see scripts/deploy.sh's
 # own header for the deploy half, and CLAUDE.md's "Build and deploy" section
 # for the full rationale). Builds every docker image (tag ":local", same
-# scheme as before this split) and this repo's two CLI binaries (bin/cli,
-# go-gardening-demo/bin/cli) via the root Makefile's per-target incremental
-# staleness tracking — a transitive Go-source dependency check (go list
-# -deps), not a naive per-directory one, so editing a shared package like
-# relayheaders correctly rebuilds every image that imports it, while editing
-# one server only rebuilds that server's own image.
+# scheme as before this split), this repo's two CLI binaries (bin/cli,
+# go-gardening-demo/bin/cli) and the management GUI (bin/gui) via the root
+# Makefile's per-target incremental staleness tracking — a transitive
+# Go-source dependency check (go list -deps), not a naive per-directory one,
+# so editing a shared package like relayheaders correctly rebuilds every
+# image that imports it, while editing one server only rebuilds that
+# server's own image.
 #
 # scripts/deploy.sh no longer builds anything itself: run this first for
 # whatever you're about to deploy. deploy.sh fails fast, pointing back here,
@@ -64,9 +65,9 @@ usage() {
   cat <<EOF
 Usage: $0 [options]
 
-With no options, builds every docker image and both CLI binaries (bin/cli,
-go-gardening-demo/bin/cli) that need building — safe and cheap to run
-repeatedly; already-up-to-date targets are skipped (see the Makefile).
+With no options, builds every docker image, both CLI binaries (bin/cli,
+go-gardening-demo/bin/cli) and the GUI (bin/gui) that need building — safe
+and cheap to run repeatedly; already-up-to-date targets are skipped (see the Makefile).
 
 Options:
   --build-server PATH   Also build one arbitrary server folder (must contain
@@ -291,7 +292,7 @@ if [[ -n "$RELEASE_VERSION" ]]; then
   # decision that should require a conscious addition when a new service is
   # added, not silent inclusion via glob.
   BUNDLE_PATHS=(
-    scripts/deploy.sh scripts/cli.sh scripts/cleanup-k8s-cluster.sh scripts/observe-k8s.sh
+    scripts/deploy.sh scripts/cli.sh scripts/gui.sh scripts/cleanup-k8s-cluster.sh scripts/observe-k8s.sh
     scripts/lib
     k8s
     platform-mcp-servers/declarative-guardrail/k8s
@@ -330,9 +331,10 @@ if [[ -n "$RELEASE_VERSION" ]]; then
     # directories must never end up in a public release asset.
     git archive HEAD -- "${BUNDLE_PATHS[@]}" | tar -x -C "$bundle_dir"
 
-    echo "==> Cross-compiling CLIs for $goos/$goarch"
+    echo "==> Cross-compiling CLIs and the GUI for $goos/$goarch"
     mkdir -p "$bundle_dir/bin" "$bundle_dir/go-gardening-demo/bin"
     GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 go build -o "$bundle_dir/bin/cli" ./cli
+    GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 go build -o "$bundle_dir/bin/gui" ./gui
     GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 go build -o "$bundle_dir/go-gardening-demo/bin/cli" ./go-gardening-demo/cli
 
     printf '%s\n' "$RELEASE_VERSION" > "$bundle_dir/VERSION"

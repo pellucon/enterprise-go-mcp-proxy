@@ -75,6 +75,18 @@ type LoginOptions struct {
 	// Output is where the browser login path prints the authorization
 	// URL. nil defaults to os.Stderr.
 	Output io.Writer
+
+	// OnAuthorizeURL, if set, is also called with the authorization URL
+	// once the browser login path has built it (after it's printed to
+	// Output) — for a caller that sends the user's browser there itself,
+	// e.g. gui/. Unused by the credential path.
+	OnAuthorizeURL func(authURL string)
+
+	// SuccessRedirect, if set, is where the loopback /callback page sends
+	// the browser after a successful login (a 303 redirect) instead of
+	// showing a "you can close this tab" page. Unused by the credential
+	// path.
+	SuccessRedirect string
 }
 
 // Login performs a full OAuth 2.1 authorization_code + PKCE login against
@@ -147,6 +159,8 @@ func Login(ctx context.Context, opts LoginOptions) (*TokenResponse, error) {
 			Scope:                 opts.Scope,
 			Timeout:               opts.Timeout,
 			Output:                opts.Output,
+			OnAuthorizeURL:        opts.OnAuthorizeURL,
+			SuccessRedirect:       opts.SuccessRedirect,
 		})
 	}
 	if err != nil {

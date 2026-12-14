@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go-proxy console</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand"><img src="favicon.svg" alt="" width="20" height="20"> go-proxy console</div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </header>
+  <div class="layout">
+    <nav class="sidebar" aria-label="Sections">
+      <a href="#/connection" data-route="connection">Connection</a>
+      <a href="#/tools" data-route="tools">Tools</a>
+      <a href="#/prompts" data-route="prompts">Prompts</a>
+      <a href="#/resources" data-route="resources">Resources</a>
+      <a href="#/config" data-route="config">Configuration</a>
+      <a href="#/events" data-route="events">Events</a>
+      <a href="#/help" data-route="help">Help</a>
+    </nav>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</body>
+</html>

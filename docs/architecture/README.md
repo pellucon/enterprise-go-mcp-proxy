@@ -16,6 +16,7 @@ Unqualified gateway file names in these notes (`main.go`, `middleware.go`, `conf
 | `configsync.md` | `configsync` Writer/Watcher, ConfigMap seeding, admin tools, `export_full_config`, runtime log level |
 | `utility-and-ai-tools.md` | `proxy_utility.*` tools (`call_tool`, `find_relevant_tools`, ...), `nativeTools`, `ai-powered-tools`, headless-Claude bridge |
 | `testing.md` | `proxyserver` package test teardown rules, fixed test ports |
+| `gui.md` | The local management GUI (`gui/`), `proxyclient` shared with `cli/`, the `Sections` table, local-server security (loopback, launch token, Host/Origin checks), its API |
 | `build-deploy.md` | Makefile staleness tracking, `build.sh`/`deploy.sh`, `--release`/GHCR, deploy-bundle tarballs, seeding Job, generic-cluster notes, `--ingress-host` overlay, k3s/Colima requirements, `cli` |
 
 Operator-facing (not design notes): `../enterprise-deployment/enterprise-deployment.md` (with its config template `proxy-server.okta.cfg`) — step-by-step production deployment behind an nginx ingress with a port-less HTTPS URL and Okta.

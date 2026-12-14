@@ -9,11 +9,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - Build: `go build ./cmd/go-proxy` (the binary's entry point; all gateway code is in `proxyserver/`)
-- Docker images + CLI binaries: `./scripts/build.sh` (`-h` for flags; incremental via the root `Makefile`, `--clean` to force, `--release VERSION` to publish to GHCR).
+- Docker images + CLI/GUI binaries: `./scripts/build.sh` (`-h` for flags; incremental via the root `Makefile`, `--clean` to force, `--release VERSION` to publish to GHCR).
 - Deploy to the local k3s cluster: `./scripts/deploy.sh` (`-h`). It never builds — run `build.sh` first. `--release VERSION` deploys from GHCR to whatever cluster `kubectl` points at.
 - Run: `./go-proxy [-config proxy-server.cfg]` — listens on `:8081`. One combined JSON config (`config.go`'s `loadProxyConfig`/`ProxyConfig`); `natsUrl` is required. Test configs: `proxyserver/testdata/integration_test.cfg`, `proxyserver/testdata/orchestration_test.cfg`.
 - Enterprise deploy (nginx ingress + HTTPS + Okta, opt-in via `deploy.sh --ingress-host` and the template `docs/enterprise-deployment/proxy-server.okta.cfg`; local defaults untouched): `docs/enterprise-deployment/enterprise-deployment.md`.
 - CLI: `./scripts/cli.sh [flags] [<command> ...]` — default endpoint `http://localhost/mcp` (k8s); pass `-endpoint http://localhost:8081/mcp` for a standalone binary.
+- GUI: `./scripts/gui.sh [flags]` — a local web console with the CLI's features and flags; prints a loopback URL with a launch token and opens it (`gui.md`).
 - Tests: `go test ./...`; single test `go test ./dynamic_proxy/ -run TestName -v` (gateway tests: `go test ./proxyserver -run TestName -v`). `-race` is safe module-wide.
 
 ## Code map
@@ -31,6 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `configsync/`, `proxyserver/admin_tools.go`, `logging/` | Live-updatable config sections, `_admin.*` tools, runtime log level | `configsync.md` |
 | `proxyserver/utility_tools.go`, `ai-mcp-servers/`, `llmclient/`, `claude-bridge/` | `proxy_utility.*` tools, AI tool filtering | `utility-and-ai-tools.md` |
 | `scripts/` (`scripts/lib/`: sourced helpers deploy.sh and the other scripts share), `Makefile`, `k8s/`, `*/k8s/` | Build, release, deploy | `build-deploy.md` |
+| `cli/`, `gui/`, `proxyclient/`, `oauthclient/` | Management CLI and local web GUI; `proxyclient` is their shared importable client (login, operations, the `Sections` table) | `gui.md`, `build-deploy.md` |
 | `go-gardening-demo/` | Demo backends, CLI, seed data | `guardrails.md`, `build-deploy.md` |
 
 ## Rules and gotchas that apply everywhere
@@ -71,7 +73,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Config conventions.**
 - Optional config sections are nil-if-absent and make their feature a total no-op.
-- Every section except `auth`/`internalAuth`/`roleMapping` (and the plain `selfUrl`/`natsUrl` strings) is managed by `configsync` (seeded into a `<section>-override` ConfigMap at startup, live-updated via `_admin.update_<section>`). At startup `Writer.Reconcile` compares the cfg with the live override against a recorded baseline: a cfg left behind by admin updates starts (warning), a cfg edited so it differs from the live config is refused. Adding a section means a `Writer` (and its `Reconcile` in `doRunOn`), maybe a `Watcher`, an admin-tool table entry, a `config_drift.go` `liveSections` entry, a CLI export/update pair, its `<section>-override` name in `k8s/go-proxy-serviceaccount-rbac.yaml`, and a `k8s/go-proxy-deployment.yaml` mount — see `configsync.md`.
+- Every section except `auth`/`internalAuth`/`roleMapping` (and the plain `selfUrl`/`natsUrl` strings) is managed by `configsync` (seeded into a `<section>-override` ConfigMap at startup, live-updated via `_admin.update_<section>`). At startup `Writer.Reconcile` compares the cfg with the live override against a recorded baseline: a cfg left behind by admin updates starts (warning), a cfg edited so it differs from the live config is refused. Adding a section means a `Writer` (and its `Reconcile` in `doRunOn`), maybe a `Watcher`, an admin-tool table entry, a `config_drift.go` `liveSections` entry, a `proxyclient.Sections` entry (the CLI export/update pair and the GUI tab), its `<section>-override` name in `k8s/go-proxy-serviceaccount-rbac.yaml`, and a `k8s/go-proxy-deployment.yaml` mount — see `configsync.md`.
 - The event dictionary is duplicated in `proxyserver/testdata/event_dictionary_test.json`, `proxy-server.cfg`, and `proxyserver/testdata/orchestration_test.cfg`; keep them in sync (validation fails closed).
 - Guardrail/rate-limit reachability failures fail closed. A guardrail declaration that can't be checked (validator error or unreachable, invalid constraint, data over `maxInputBytes`) counts as triggered, so its own actions (block/alert/log) apply; never skip it. `_admin.update_<section>` validates with the section's own parser before writing.
 
