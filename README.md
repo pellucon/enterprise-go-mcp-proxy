@@ -194,13 +194,14 @@ See the [guide](docs/development-and-deployment.md#3-supported-mcp-servers-and-c
 
 **Build**
 ```sh
-./scripts/build.sh            # all images (tag :local) and the CLIs; incremental
+./scripts/build.sh            # all images (tag :local), the CLIs and the GUI; incremental
 ```
 
 **Deploy locally**
 ```sh
 ./scripts/deploy.sh --deploy-all --config go-gardening-demo/gardening-demo.cfg   # never builds; run build.sh first
 ./scripts/cli.sh -username admin -password admin list-tools    # the proxy is at http://localhost/mcp
+./scripts/gui.sh -username admin -password admin               # the same features in a local web console
 ./scripts/observe-k8s.sh                                       # pod status
 ./scripts/cleanup-k8s-cluster.sh                               # remove everything
 ```

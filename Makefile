@@ -138,15 +138,20 @@ $(foreach t,$(DOCKER_TARGETS),$(eval $(call DOCKER_IMAGE_RULE,$(t))))
 # $(1) = a unique key for the DEPS_ variable name, $(2) = output binary
 # path, $(3) = package path to build (e.g. "cli" or "go-gardening-demo/cli").
 # The binary file itself is the Make target — no synthetic stamp needed.
+# EXTRA_DEPS_$(1), as for images, lists non-Go files the binary embeds.
 define GO_BINARY_RULE
+EXTRA_DEPS_$(1) ?=
 DEPS_$(1) := $$(shell $(GO) list -deps -e -f '{{if not .Standard}}{{.Dir}}{{end}}' ./$(3) 2>/dev/null | grep '^$(REPO_ROOT)')
 DEPS_$(1)_FILES := $$(foreach d,$$(DEPS_$(1)),$$(wildcard $$(d)/*.go))
 
-$(2): $$(DEPS_$(1)_FILES) go.mod go.sum | $$(dir $(2))
+$(2): $$(DEPS_$(1)_FILES) $$(EXTRA_DEPS_$(1)) go.mod go.sum | $$(dir $(2))
 	@echo "==> Building $(2)"
 	$(GO) build -o $(2) ./$(3)
 endef
 $(eval $(call GO_BINARY_RULE,cli,$(BIN_DIR)/cli,cli))
+# gui embeds its web UI (go:embed), which go list -deps doesn't see.
+EXTRA_DEPS_gui := $(shell find gui/web -type f 2>/dev/null)
+$(eval $(call GO_BINARY_RULE,gui,$(BIN_DIR)/gui,gui))
 $(eval $(call GO_BINARY_RULE,gardening-cli,$(GARDENING_BIN_DIR)/cli,go-gardening-demo/cli))
 
 # -----------------------------------------------------------------------
@@ -179,7 +184,7 @@ endif
 # -----------------------------------------------------------------------
 .PHONY: build-proxy build-platform-servers build-ai build-gardening-demo build-auth-server all publish-all prune clean
 
-build-proxy:            image-go-proxy $(BIN_DIR)/cli
+build-proxy:            image-go-proxy $(BIN_DIR)/cli $(BIN_DIR)/gui
 build-platform-servers: image-declarative-guardrail image-event-aggregator image-rate-limiter
 build-ai:                image-ai-powered-tools
 build-gardening-demo:   image-garden-business-ops image-garden-customer-admin \

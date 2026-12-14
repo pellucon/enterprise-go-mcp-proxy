@@ -29,6 +29,8 @@ type browserLoginParams struct {
 	Scope                 string
 	Timeout               time.Duration
 	Output                io.Writer
+	OnAuthorizeURL        func(string)
+	SuccessRedirect       string
 }
 
 // loginViaBrowser prints the authorization URL for the user to open
@@ -50,6 +52,9 @@ func loginViaBrowser(ctx context.Context, p browserLoginParams) (string, error) 
 		return "", err
 	}
 	fmt.Fprintf(out, "Open this URL in a browser to log in:\n\n  %s\n\n", authURL)
+	if p.OnAuthorizeURL != nil {
+		p.OnAuthorizeURL(authURL)
+	}
 
 	type result struct {
 		code string
@@ -87,8 +92,12 @@ func loginViaBrowser(ctx context.Context, p browserLoginParams) (string, error) 
 			report(result{err: fmt.Errorf("callback did not include a code")})
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, "<html><body><p>Login successful. You can close this tab.</p></body></html>")
+		if p.SuccessRedirect != "" {
+			http.Redirect(w, r, p.SuccessRedirect, http.StatusSeeOther)
+		} else {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			fmt.Fprint(w, "<html><body><p>Login successful. You can close this tab.</p></body></html>")
+		}
 		report(result{code: code})
 	})
 	srv := &http.Server{Handler: mux}

@@ -49,7 +49,7 @@ CLAUDE.local.md
 # here at the root (named after its directory); `go build .` run inside a
 # package directory drops a same-named binary there. Both forms are listed.
 # Root-level patterns are anchored with a leading "/" so they never match a
-# same-named directory elsewhere. /claude-bridge, /cli and
+# same-named directory elsewhere. /claude-bridge, /cli, /gui and
 # /demo-authorization-server are deliberately NOT listed: each collides
 # with a real source directory at the root, and a pattern without a
 # trailing slash would ignore that whole directory. `go build ./...` can't
@@ -73,9 +73,11 @@ CLAUDE.local.md
 /claude-bridge/claude-bridge
 /cmd/go-proxy/go-proxy
 /cli/cli
+/gui/gui
 /demo-authorization-server/demo-authorization-server
 /demo-authorization-server/client/client
 /go-gardening-demo/cli/cli
+/gui/gui
 /go-gardening-demo/gendata/gendata
 /go-gardening-demo/patchcfg/patchcfg
 /go-gardening-demo/servers/garden-business-ops/garden-business-ops

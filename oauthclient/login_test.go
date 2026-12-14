@@ -407,3 +407,56 @@ func TestDiscoverMetadataAcceptsExplicitIssuer(t *testing.T) {
 		t.Error("an issuer other than the named one was accepted")
 	}
 }
+
+// TestLoginBrowserHooks covers OnAuthorizeURL (the caller is handed the
+// authorization URL directly) and SuccessRedirect (the callback page
+// redirects there instead of rendering its own page).
+func TestLoginBrowserHooks(t *testing.T) {
+	srv := newMockAuthServer(t, true)
+	urlCh := make(chan string, 1)
+	resultCh := make(chan error, 1)
+	go func() {
+		_, err := Login(context.Background(), LoginOptions{
+			AuthServerURL:   srv.URL,
+			Output:          io.Discard,
+			Timeout:         10 * time.Second,
+			OnAuthorizeURL:  func(u string) { urlCh <- u },
+			SuccessRedirect: "http://127.0.0.1:1/after-login",
+		})
+		resultCh <- err
+	}()
+
+	var authURL string
+	select {
+	case authURL = <-urlCh:
+	case <-time.After(5 * time.Second):
+		t.Fatal("OnAuthorizeURL was never called")
+	}
+	if !strings.HasPrefix(authURL, srv.URL+"/authorize?") {
+		t.Fatalf("unexpected authorization URL %q", authURL)
+	}
+
+	// Follow redirects up to (but not including) the SuccessRedirect target.
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if req.URL.Path == "/after-login" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+	resp, err := client.Get(authURL)
+	if err != nil {
+		t.Fatalf("simulated browser GET failed: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "http://127.0.0.1:1/after-login" {
+		t.Fatalf("expected a 303 to the SuccessRedirect, got %d Location=%q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	select {
+	case err := <-resultCh:
+		if err != nil {
+			t.Fatalf("Login failed: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Login did not return")
+	}
+}

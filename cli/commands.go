@@ -11,10 +11,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/pellucon/enterprise-go-mcp-proxy/proxyclient"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func runListTools(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runListTools(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("list-tools", flag.ContinueOnError)
 	var schema bool
 	fs.BoolVar(&schema, "schema", false, "Print each tool's full JSON definition (including inputSchema) instead of just name/description")
@@ -22,11 +24,11 @@ func runListTools(ctx context.Context, session *mcp.ClientSession, args []string
 		return err
 	}
 
-	result, err := session.ListTools(ctx, &mcp.ListToolsParams{})
+	tools, err := c.ListTools(ctx)
 	if err != nil {
 		return err
 	}
-	for _, t := range result.Tools {
+	for _, t := range tools {
 		if schema {
 			raw, err := json.MarshalIndent(t, "", "  ")
 			if err != nil {
@@ -40,39 +42,39 @@ func runListTools(ctx context.Context, session *mcp.ClientSession, args []string
 	return nil
 }
 
-func runListPrompts(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runListPrompts(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("list-prompts", flag.ContinueOnError)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
-	result, err := session.ListPrompts(ctx, &mcp.ListPromptsParams{})
+	prompts, err := c.ListPrompts(ctx)
 	if err != nil {
 		return err
 	}
-	for _, p := range result.Prompts {
+	for _, p := range prompts {
 		fmt.Printf("%s\t%s\n", p.Name, p.Description)
 	}
 	return nil
 }
 
-func runListResources(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runListResources(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("list-resources", flag.ContinueOnError)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
-	result, err := session.ListResources(ctx, &mcp.ListResourcesParams{})
+	resources, err := c.ListResources(ctx)
 	if err != nil {
 		return err
 	}
-	for _, r := range result.Resources {
+	for _, r := range resources {
 		fmt.Printf("%s\t%s\n", r.URI, r.Description)
 	}
 	return nil
 }
 
-func runCallTool(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runCallTool(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("call-tool", flag.ContinueOnError)
 	var name, rawArgs string
 	fs.StringVar(&name, "name", "", "Namespaced tool name, e.g. event-aggregator.list_events (required)")
@@ -89,7 +91,7 @@ func runCallTool(ctx context.Context, session *mcp.ClientSession, args []string)
 		return fmt.Errorf("invalid -args JSON: %w", err)
 	}
 
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: arguments})
+	result, err := c.CallTool(ctx, name, arguments)
 	if err != nil {
 		return err
 	}
@@ -106,7 +108,7 @@ func runCallTool(ctx context.Context, session *mcp.ClientSession, args []string)
 // backend currently in this repo (platform-mcp-servers/, ai-mcp-servers/,
 // go-gardening-demo/servers/) registers any prompts — this command still
 // works against any MCP server that does.
-func runGetPrompt(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runGetPrompt(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("get-prompt", flag.ContinueOnError)
 	var name, rawArgs string
 	fs.StringVar(&name, "name", "", "Namespaced prompt name, e.g. backend-name.prompt-name (required)")
@@ -123,7 +125,7 @@ func runGetPrompt(ctx context.Context, session *mcp.ClientSession, args []string
 		return fmt.Errorf("invalid -args JSON: %w", err)
 	}
 
-	result, err := session.GetPrompt(ctx, &mcp.GetPromptParams{Name: name, Arguments: arguments})
+	result, err := c.GetPrompt(ctx, name, arguments)
 	if err != nil {
 		return err
 	}
@@ -138,7 +140,7 @@ func runGetPrompt(ctx context.Context, session *mcp.ClientSession, args []string
 // "backend-name:file:///path" in topLevelUsage rather than a real one, for
 // the same reason as runGetPrompt above: no backend currently in this repo
 // registers any resources.
-func runReadResource(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runReadResource(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("read-resource", flag.ContinueOnError)
 	var uri string
 	fs.StringVar(&uri, "uri", "", "Namespaced resource URI, e.g. backend-name:file:///path (required)")
@@ -150,7 +152,7 @@ func runReadResource(ctx context.Context, session *mcp.ClientSession, args []str
 		return fmt.Errorf("read-resource: -uri is required")
 	}
 
-	result, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
+	result, err := c.ReadResource(ctx, uri)
 	if err != nil {
 		return err
 	}
@@ -174,8 +176,8 @@ func runReadResource(ctx context.Context, session *mcp.ClientSession, args []str
 // registerSectionAdminTools generic-over-explicit-call-sites shape.
 // runExportSection also backs export-full-config, which has no matching
 // update-* counterpart and takes no flags of its own.
-func runExportSection(ctx context.Context, session *mcp.ClientSession, cmdName, toolName string) error {
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: toolName, Arguments: map[string]any{}})
+func runExportSection(ctx context.Context, c *proxyclient.Client, cmdName, toolName string) error {
+	result, err := c.CallTool(ctx, toolName, map[string]any{})
 	if err != nil {
 		return err
 	}
@@ -186,7 +188,7 @@ func runExportSection(ctx context.Context, session *mcp.ClientSession, cmdName, 
 	return nil
 }
 
-func runUpdateSection(ctx context.Context, session *mcp.ClientSession, cmdName, toolName string, args []string) error {
+func runUpdateSection(ctx context.Context, c *proxyclient.Client, cmdName, toolName string, args []string) error {
 	fs := flag.NewFlagSet(cmdName, flag.ContinueOnError)
 	var rawConfig, file string
 	fs.StringVar(&rawConfig, "config", "", `JSON {"version":N,"config":{...}} envelope, e.g. one produced by the matching export-* command (mutually exclusive with -file)`)
@@ -213,7 +215,7 @@ func runUpdateSection(ctx context.Context, session *mcp.ClientSession, cmdName, 
 		return fmt.Errorf("invalid config JSON: %w", err)
 	}
 
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: toolName, Arguments: arguments})
+	result, err := c.CallTool(ctx, toolName, arguments)
 	if err != nil {
 		return err
 	}
@@ -224,7 +226,7 @@ func runUpdateSection(ctx context.Context, session *mcp.ClientSession, cmdName, 
 	return nil
 }
 
-func runFindRelevantTools(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runFindRelevantTools(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("find-relevant-tools", flag.ContinueOnError)
 	var task string
 	fs.StringVar(&task, "task", "", "Description of the task to filter your visible tools against (required)")
@@ -236,35 +238,17 @@ func runFindRelevantTools(ctx context.Context, session *mcp.ClientSession, args 
 		return fmt.Errorf("find-relevant-tools: -task is required")
 	}
 
-	// find_relevant_tools is go-proxy's own native "utility" tool (see
-	// CLAUDE.md's "Utility tools" section): it builds the
-	// caller's own already-authorized candidate list in-process, then
-	// calls ai-powered-tools._filter_tool directly to do the LLM
-	// filtering. This client just calls it with the task, same as calling
-	// any other tool.
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name:      "proxy_utility.find_relevant_tools",
-		Arguments: map[string]any{"task": task},
-	})
+	// find_relevant_tools is go-proxy's own native "utility" tool: it
+	// builds the caller's own already-authorized candidate list in-process,
+	// then calls ai-powered-tools._filter_tool to do the LLM filtering.
+	tools, err := c.FindRelevantTools(ctx, task)
 	if err != nil {
+		if toolErrorOutput(err) {
+			return fmt.Errorf("find-relevant-tools: proxy_utility.find_relevant_tools returned an error (see output above)")
+		}
 		return err
 	}
-	if result.IsError {
-		printContent(result.Content)
-		return fmt.Errorf("find-relevant-tools: proxy_utility.find_relevant_tools returned an error (see output above)")
-	}
-
-	textContent, ok := result.Content[0].(*mcp.TextContent)
-	if !ok {
-		return fmt.Errorf("expected text content from find_relevant_tools, got %T", result.Content[0])
-	}
-	var parsed struct {
-		Tools []mcp.Tool `json:"tools"`
-	}
-	if err := json.Unmarshal([]byte(textContent.Text), &parsed); err != nil {
-		return fmt.Errorf("failed to parse find_relevant_tools result as a JSON tool list: %w (raw: %s)", err, textContent.Text)
-	}
-	for _, t := range parsed.Tools {
+	for _, t := range tools {
 		fmt.Printf("%s\t%s\n", t.Name, t.Description)
 	}
 	return nil
@@ -281,7 +265,7 @@ func runFindRelevantTools(ctx context.Context, session *mcp.ClientSession, args 
 // call (its own "limit" argument) — not a cap on the total printed; the
 // loop keeps paging until nextCursor is exhausted, so a small page size
 // just means more, smaller round trips, not fewer results.
-func runListEvents(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runListEvents(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("list-events", flag.ContinueOnError)
 	var typ, subtype, user, roles, tool, reason, toolCallID, since string
 	var pageSize int
@@ -298,69 +282,16 @@ func runListEvents(ctx context.Context, session *mcp.ClientSession, args []strin
 		return err
 	}
 
-	filterArgs := map[string]any{}
-	if typ != "" {
-		filterArgs["type"] = typ
-	}
-	if subtype != "" {
-		filterArgs["subtype"] = subtype
-	}
-	if user != "" {
-		filterArgs["user"] = user
+	filter := proxyclient.EventFilter{
+		Type: typ, Subtype: subtype, User: user, Tool: tool, Reason: reason,
+		ToolCallID: toolCallID, Since: since, Limit: pageSize,
 	}
 	if roles != "" {
-		filterArgs["roles"] = strings.Split(roles, ",")
-	}
-	if tool != "" {
-		filterArgs["tool"] = tool
-	}
-	if reason != "" {
-		filterArgs["reason"] = reason
-	}
-	if toolCallID != "" {
-		filterArgs["toolCallId"] = toolCallID
-	}
-	if since != "" {
-		filterArgs["since"] = since
-	}
-	if pageSize > 0 {
-		filterArgs["limit"] = pageSize
+		filter.Roles = strings.Split(roles, ",")
 	}
 
-	var page struct {
-		Events     []json.RawMessage `json:"events"`
-		NextCursor string            `json:"nextCursor"`
-	}
-
-	total := 0
-	cursor := ""
-	for {
-		arguments := make(map[string]any, len(filterArgs)+1)
-		for k, v := range filterArgs {
-			arguments[k] = v
-		}
-		if cursor != "" {
-			arguments["cursor"] = cursor
-		}
-
-		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "event-aggregator.list_events", Arguments: arguments})
-		if err != nil {
-			return err
-		}
-		if result.IsError {
-			printContent(result.Content)
-			return fmt.Errorf("list-events: event-aggregator.list_events returned an error (see output above)")
-		}
-		textContent, ok := result.Content[0].(*mcp.TextContent)
-		if !ok {
-			return fmt.Errorf("expected text content from list_events, got %T", result.Content[0])
-		}
-		page.Events, page.NextCursor = nil, ""
-		if err := json.Unmarshal([]byte(textContent.Text), &page); err != nil {
-			return fmt.Errorf("failed to parse list_events result as JSON: %w (raw: %s)", err, textContent.Text)
-		}
-
-		for _, e := range page.Events {
+	total, err := c.ListAllEvents(ctx, filter, func(events []json.RawMessage) {
+		for _, e := range events {
 			pretty, err := json.MarshalIndent(e, "", "  ")
 			if err != nil {
 				fmt.Println(string(e))
@@ -368,12 +299,12 @@ func runListEvents(ctx context.Context, session *mcp.ClientSession, args []strin
 			}
 			fmt.Println(string(pretty))
 		}
-		total += len(page.Events)
-
-		if page.NextCursor == "" {
-			break
+	})
+	if err != nil {
+		if toolErrorOutput(err) {
+			return fmt.Errorf("list-events: event-aggregator.list_events returned an error (see output above)")
 		}
-		cursor = page.NextCursor
+		return err
 	}
 
 	fmt.Fprintf(os.Stderr, "Total: %d event(s)\n", total)
@@ -388,7 +319,7 @@ func runListEvents(ctx context.Context, session *mcp.ClientSession, args []strin
 // argument. The file is read and parsed here, client-side — event-aggregator
 // itself never reads a file for this tool, unlike the unrelated
 // -events-dictionary server-side-file convention.
-func runLoadEvents(ctx context.Context, session *mcp.ClientSession, args []string) error {
+func runLoadEvents(ctx context.Context, c *proxyclient.Client, args []string) error {
 	fs := flag.NewFlagSet("load-events", flag.ContinueOnError)
 	var file string
 	fs.StringVar(&file, "file", "", "Path to a JSON file holding an array of events to load, replacing event-aggregator's current buffer (required)")
@@ -409,10 +340,7 @@ func runLoadEvents(ctx context.Context, session *mcp.ClientSession, args []strin
 	}
 	fmt.Printf("Loading %d events from %s\n", len(parsedEvents), file)
 
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{
-		Name:      "event-aggregator.load_events",
-		Arguments: map[string]any{"events": parsedEvents},
-	})
+	result, err := c.LoadEvents(ctx, parsedEvents)
 	if err != nil {
 		return err
 	}

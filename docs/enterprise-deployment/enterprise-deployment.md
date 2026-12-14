@@ -319,6 +319,19 @@ Only `/mcp` and `/.well-known/oauth-protected-resource` (plus its path-inserted 
 - `-username`/`-password` do not work against Okta (they are a demo-authorization-server shortcut).
 - `-audience` is not needed for Okta (the authorization server's Audience is fixed); it exists for Auth0.
 
+**This repo's GUI** (`./scripts/gui.sh`, or `bin/gui` from a deploy-bundle) is a local web console with the CLI's features. It takes the same flags, without a command, and uses the same Okta app and redirect port:
+
+```sh
+./scripts/gui.sh \
+  -endpoint https://mcp.acme.com/mcp \
+  -auth-server https://acme.okta.com/oauth2/default \
+  -client-id 0oa1b2c3d4EXAMPLE \
+  -redirect-port 8765 \
+  -scope "openid mcp.access"
+```
+
+It opens a browser on a loopback URL. Click **Log in** on the Connection page, sign in with Okta, and you're sent back to the console. The token stays in the `gui` process.
+
 **Generic MCP clients** (IDEs, agent frameworks): configure the server URL `https://mcp.acme.com/mcp`. A spec-compliant client discovers Okta on its own from the 401 (§1). It must allow a pre-registered **client ID** (§3.5), and that app's redirect URIs must include the client's own callback URL. If the client asks for scopes, use `openid mcp.access`.
 
 ## 8. Verify
